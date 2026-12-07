@@ -34,6 +34,7 @@
 		}
 	},
 	"search": {
+		"invalid_pagination": "Page and page size must be positive integers.",
 		"title": "Search - {query}",
 		"placeholder": "Query or barcode",
 		"go": "Go",

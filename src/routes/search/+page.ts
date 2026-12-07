@@ -1,4 +1,5 @@
 import { error, redirect } from '@sveltejs/kit';
+import { get } from 'svelte/store';
 import type { PageLoad } from './$types';
 
 import { compatSearch, type SearchResult } from '#lib/api/search.js';
@@ -6,6 +7,8 @@ import { resolveForUrl } from '#lib/paths.js';
 import { parseUrlLocation } from '#lib/url-location.js';
 import { createPricesApi, isConfigured as isPricesConfigured } from '#lib/api/prices.js';
 import { createProductsApi } from '#lib/api/product.js';
+import { _ } from '#lib/i18n/index.js';
+import { requireInt } from '#lib/utils.js';
 import {
 	getBulkProductCardsAndAttributes,
 	MAX_PRODUCTS_PER_REQUEST
@@ -75,9 +78,20 @@ export const load: PageLoad = async ({ fetch, url }) => {
 		redirect(308, resolveForUrl(url, '/products/[barcode]', { barcode: query }));
 	}
 
-	const page = parseInt(url.searchParams.get('page') || '1', 10);
+	const invalidPagination = () =>
+		error(
+			400,
+			get(_)('search.invalid_pagination', {
+				default: 'Page and page size must be positive integers.'
+			})
+		);
+	const page = requireInt(url.searchParams.get('page') || '1', invalidPagination);
 	// Product details are fetched in one request, so do not ask for more results than it can return
-	const requestedPageSize = parseInt(url.searchParams.get('page_size') || '24', 10);
+	const requestedPageSize = requireInt(
+		url.searchParams.get('page_size') || '24',
+		invalidPagination
+	);
+	if (page < 1 || requestedPageSize < 1) invalidPagination();
 	const pageSize = Math.min(requestedPageSize, MAX_PRODUCTS_PER_REQUEST);
 
 	const { data: searchData, error: searchError } = await compatSearch(fetch, {
